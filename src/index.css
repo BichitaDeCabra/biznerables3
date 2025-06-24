@@ -1,0 +1,222 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Caveat:wght@400;700&family=Poppins:wght@300;400;500;600;700;800&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 0 0% 100%; /* Solid White */
+  --foreground: 240 10% 3.9%; /* Darker, near black for bold outlines */
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 3.9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 10% 3.9%;
+  
+  /* Vibrant Flat Colors */
+  --primary: 340 82% 52%; /* Vibrant Pink/Coral */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 200 88% 57%; /* Vibrant Sky Blue */
+  --secondary-foreground: 240 10% 3.9%;
+  
+  --muted: 220 15% 96%; /* Light Pastel Grey-Blue */
+  --muted-foreground: 220 9% 46%;
+  --accent: 45 90% 60%; /* Vibrant Yellow/Orange */
+  --accent-foreground: 240 10% 3.9%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  
+  --border: 240 6% 90%; /* Lighter border for minimalism */
+  --input: 240 6% 90%;
+  --ring: 340 82% 52%;
+  --radius: 0.5rem; /* Slightly sharper radius */
+  
+  /* Custom Biznerables Colors (Refreshed) */
+  --bizn-beige: 40 50% 95%; /* Lighter, cleaner beige */
+  --bizn-terracotta: 25 85% 60%; /* Vibrant Terracotta */
+  --bizn-sky: 200 88% 57%; /* Kept vibrant */
+  --bizn-sage: 90 40% 65%;  /* Brighter Sage Green */
+  --bizn-cream: 45 100% 97%; /* Very light cream, almost white */
+  --bizn-coral: 350 90% 65%; /* Vibrant Coral */
+  --bizn-black: 240 10% 3.9%; /* For bold outlines */
+  --bizn-purple: 260 70% 65%; /* New Accent: Vibrant Purple */
+  --bizn-teal: 170 70% 50%; /* New Accent: Vibrant Teal */
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+
+body {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: 'Poppins', 'Inter', sans-serif; /* Poppins for modern, Inter for fallback */
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-handwritten {
+  font-family: 'Caveat', cursive; /* Maintained for doodle text */
+  font-weight: 700; /* Bolder handwritten font */
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: hsl(var(--bizn-black));
+}
+
+/* Background Colors */
+.bg-bizn-beige { background-color: hsl(var(--bizn-beige)); }
+.bg-bizn-terracotta { background-color: hsl(var(--bizn-terracotta)); }
+.bg-bizn-sky { background-color: hsl(var(--bizn-sky)); }
+.bg-bizn-sage { background-color: hsl(var(--bizn-sage)); }
+.bg-bizn-cream { background-color: hsl(var(--bizn-cream)); }
+.bg-bizn-coral { background-color: hsl(var(--bizn-coral)); }
+.bg-bizn-purple { background-color: hsl(var(--bizn-purple)); }
+.bg-bizn-teal { background-color: hsl(var(--bizn-teal)); }
+
+
+/* Text Colors */
+.text-bizn-terracotta { color: hsl(var(--bizn-terracotta)); }
+.text-bizn-sky { color: hsl(var(--bizn-sky)); }
+.text-bizn-black { color: hsl(var(--bizn-black)); }
+.text-bizn-coral { color: hsl(var(--bizn-coral)); }
+.text-bizn-purple { color: hsl(var(--bizn-purple)); }
+.text-bizn-teal { color: hsl(var(--bizn-teal)); }
+
+
+/* Border Colors */
+.border-bizn-black { border-color: hsl(var(--bizn-black)); }
+.border-bizn-terracotta { border-color: hsl(var(--bizn-terracotta)); }
+
+
+/* Doodle & Illustration Styles */
+.doodle-bg-light { /* For lighter backgrounds, using vibrant accent colors */
+  background-image: 
+    radial-gradient(circle at 15% 85%, hsla(var(--bizn-sky), 0.3) 0%, transparent 30%),
+    radial-gradient(circle at 85% 15%, hsla(var(--bizn-coral), 0.3) 0%, transparent 30%),
+    radial-gradient(circle at 50% 50%, hsla(var(--bizn-purple), 0.2) 0%, transparent 25%);
+  background-size: 350px 350px, 450px 450px, 250px 250px;
+  background-position: 0 0, 120px 120px, 220px 220px;
+  animation: floatSimple 25s ease-in-out infinite;
+}
+
+@keyframes floatSimple {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+}
+
+.handdrawn-outline { /* Bold black outline style for cards/elements */
+  border: 3px solid hsl(var(--bizn-black));
+  box-shadow: 4px 4px 0px hsl(var(--bizn-black)); /* Simple, bold shadow */
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
+}
+
+.handdrawn-outline:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px hsl(var(--bizn-black));
+}
+
+.chaos-pattern-subtle { /* More subtle pattern for backgrounds */
+  background-image: 
+    url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23000000' fill-opacity='0.03'%3E%3Cpath d='M0 0h80v2H0zM0 20h80v2H0zM0 40h80v2H0zM0 60h80v2H0z'/%3E%3Cpath d='M0 0v80h2V0zM20 0v80h2V0zM40 0v80h2V0zM60 0v80h2V0z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+
+.gradient-text-dynamic { /* More vibrant gradient */
+  background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.btn-doodle { /* Button style reflecting new aesthetics */
+  background-color: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  border: 3px solid hsl(var(--bizn-black));
+  box-shadow: 3px 3px 0px hsl(var(--bizn-black));
+  padding: 0.6rem 1.2rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  transition: all 0.2s ease-out;
+  transform: rotate(-1deg); /* Playful tilt */
+}
+
+.btn-doodle:hover {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+  transform: rotate(1deg) scale(1.03);
+  box-shadow: 4px 4px 0px hsl(var(--bizn-black));
+}
+
+.btn-doodle-secondary {
+  background-color: hsl(var(--secondary));
+  color: hsl(var(--secondary-foreground));
+  border: 3px solid hsl(var(--bizn-black));
+  box-shadow: 3px 3px 0px hsl(var(--bizn-black));
+  padding: 0.6rem 1.2rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  transition: all 0.2s ease-out;
+   transform: rotate(1deg); /* Playful tilt */
+}
+
+.btn-doodle-secondary:hover {
+  background-color: hsl(var(--bizn-teal));
+  color: white;
+  transform: rotate(-1deg) scale(1.03);
+  box-shadow: 4px 4px 0px hsl(var(--bizn-black));
+}
+
+.section-spacing {
+  padding: 6rem 0; /* Increased spacing for cleaner look */
+}
+
+@media (max-width: 768px) {
+  .section-spacing {
+    padding: 4rem 0;
+  }
+}
+
+.animate-pop-in {
+  animation: popIn 0.5s ease-out forwards;
+}
+
+@keyframes popIn {
+  0% { transform: scale(0.8); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.animate-subtle-float {
+  animation: subtleFloat 6s ease-in-out infinite;
+}
+
+@keyframes subtleFloat {
+  0%, 100% { transform: translateY(0px) rotate(-0.5deg); }
+  50% { transform: translateY(-5px) rotate(0.5deg); }
+}
+
+.text-shadow-bold { /* Sharper text shadow */
+  text-shadow: 2px 2px 0px hsla(var(--bizn-black), 0.2);
+}
+
+.card-doodle { /* For cards and main content blocks */
+  background-color: hsl(var(--card));
+  border-radius: var(--radius);
+  padding: 1.5rem; /* Generous padding */
+}
+
+/* Legacy styles to override or phase out if not matching new style */
+.handdrawn-border, .btn-bizn, .gradient-text, .chaos-pattern, .doodle-bg, .card-hover  {
+  /* These might need adjustment or removal if they conflict with new styles */
+  /* For now, we'll keep them but new styles like .handdrawn-outline, .btn-doodle, .gradient-text-dynamic should take precedence */
+}
+
+/* Ensure cta-button uses new style */
+.cta-button {
+  @apply btn-doodle;
+}
+
+/* Specific overrides for existing components */
+.btn-bizn { /* Make sure old btn-bizn adopts new style if still used */
+   @apply btn-doodle;
+}
