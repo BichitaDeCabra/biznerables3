@@ -1,0 +1,14 @@
+{
+  "name": "changelog-writer",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Claude skill: generate CryptoComply changelog entries from deployment notifications",
+  "scripts": {
+    "start": "node index.js",
+    "example": "node index.js --no-browser --feature \"Sanctions Screening V2\" --description \"Real-time screening across 250+ global watchlists, results in under 200ms\""
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.30.0",
+    "playwright": "^1.48.0"
+  }
+}
