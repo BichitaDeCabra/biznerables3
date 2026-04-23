@@ -1,0 +1,16 @@
+{
+  "name": "entry-preparer",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Claude skill: raw draft → public changelog entry (brand voice + screenshot + SEO)",
+  "scripts": {
+    "start": "node index.js",
+    "dry-run": "node index.js --dry-run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.30.0"
+  },
+  "optionalDependencies": {
+    "playwright": "^1.48.0"
+  }
+}
