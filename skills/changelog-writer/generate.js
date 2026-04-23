@@ -4,58 +4,50 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-
 const client = new Anthropic();
 
-// Loaded once; the cache_control block tells Claude API to cache it across calls.
-const BRAND_GUIDE = readFileSync(join(__dirname, 'config', 'brand.md'), 'utf8');
+const SCHEMA = readFileSync(join(__dirname, 'config', 'schema.md'), 'utf8');
 
 /**
- * Generate a changelog entry.
+ * Classify commits + diff into structured YAML changelog entries.
  *
  * @param {object} opts
- * @param {string}   opts.feature     - Feature name / title
- * @param {string}  [opts.description]- Short description of what changed
- * @param {string}  [opts.pr_body]    - Full PR body / commit messages
- * @param {string}  [opts.url]        - URL that was screenshotted
- * @param {Array}   [opts.screenshots]- [{ path, label }] from capture.js
- * @param {string}   opts.date        - ISO date string (YYYY-MM-DD)
- * @returns {Promise<string>} Markdown content
+ * @param {string} opts.commits  - Output of `git log --oneline`
+ * @param {string} opts.diff     - Output of `git diff`
+ * @param {string} opts.date     - ISO date string YYYY-MM-DD
+ * @param {string} [opts.context]- Optional extra context (PR body, Slack message, etc.)
+ * @returns {Promise<string>} YAML string
  */
-export async function generate({ feature, description, pr_body, url, screenshots = [], date }) {
-  const screenshotNote = screenshots.length > 0
-    ? `Screenshots captured (relative paths from output/):\n${screenshots.map(s => `- ${s.label}: ${s.path}`).join('\n')}`
-    : 'No screenshots captured (text-only mode).';
-
-  const userPrompt = `Generate a changelog entry for the following CryptoComply update.
-
-Feature: ${feature}
-Date: ${date}
-${description ? `Description: ${description}` : ''}
-${pr_body ? `PR / commit context:\n${pr_body}` : ''}
-${url ? `Feature URL: ${url}` : ''}
-${screenshotNote}`;
+export async function generate({ commits, diff, date, context }) {
+  const userPrompt = [
+    `Date: ${date}`,
+    '',
+    '## Commits',
+    commits || '(no commit messages provided)',
+    '',
+    context ? `## Extra context\n${context}\n` : '',
+    '## Diff',
+    // Truncate diff to ~6000 chars to stay within limits while preserving signal
+    diff ? diff.slice(0, 6000) + (diff.length > 6000 ? '\n... (truncated)' : '') : '(no diff provided)',
+  ].join('\n');
 
   const response = await client.messages.create({
     model: 'claude-sonnet-4-6',
-    max_tokens: 1024,
+    max_tokens: 2048,
     system: [
       {
         type: 'text',
-        text: BRAND_GUIDE,
-        cache_control: { type: 'ephemeral' }, // Cache brand guide — saves tokens on repeated calls
+        text: SCHEMA,
+        cache_control: { type: 'ephemeral' }, // cache schema across repeated calls
       },
     ],
     messages: [{ role: 'user', content: userPrompt }],
   });
 
-  const entry = response.content[0].text;
-
-  // Log cache performance for transparency
   const usage = response.usage;
   if (usage?.cache_read_input_tokens > 0) {
-    console.log(`   Cache hit: ${usage.cache_read_input_tokens} tokens read from cache`);
+    console.log(`  cache hit: ${usage.cache_read_input_tokens} tokens read from cache`);
   }
 
-  return entry;
+  return response.content[0].text;
 }

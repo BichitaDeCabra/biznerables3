@@ -3,137 +3,148 @@
 /**
  * changelog-writer — Claude skill entry point
  *
+ * Reads git commits + diff → generates a Fern-compatible markdown changelog entry.
+ * Optionally commits the file directly to the changelog directory.
+ *
  * Usage:
- *   node index.js --feature "Name" --url "https://..." [--description "..."] [--pr-body "..."]
- *   echo '{"feature":"...","url":"...","pr_body":"..."}' | node index.js
- *   node index.js --feature "Name" --no-browser --description "..."
+ *   node index.js                                    # diff HEAD vs main
+ *   node index.js --base main --head feature/kyc-v2
+ *   node index.js --since v1.3.0
+ *   node index.js --commit                           # also git commit the output
+ *   node index.js --commit --push                    # commit + push
+ *   node index.js --changelog-dir ../cryptocomply/changelog  # target repo path
+ *   node index.js --dry-run                          # print only, no file
  */
 
-import { capture } from './capture.js';
-import { generate } from './generate.js';
-import { writeFileSync, mkdirSync, readFileSync } from 'fs';
-import { join, dirname } from 'path';
+import { execSync } from 'child_process';
+import { writeFileSync, mkdirSync } from 'fs';
+import { join, dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
+import { generate } from './generate.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 function printHelp() {
   console.log(`
-changelog-writer — generate a CryptoComply changelog entry
+changelog-writer — git diff → Fern markdown changelog entry
 
 Options:
-  --feature     <name>   Feature name (required)
-  --url         <url>    URL to screenshot
-  --description <text>   Short description of what changed
-  --pr-body     <text>   Full PR body / commit context
-  --no-browser           Skip Playwright (text-only, no --url needed)
-  --help                 Show this message
+  --base          <ref>   Base ref (default: main)
+  --head          <ref>   Head ref (default: HEAD)
+  --since         <tag>   Use a tag as base
+  --context       <text>  Extra context (PR body, Slack thread)
+  --changelog-dir <path>  Where to write the file (default: ./output)
+  --commit                Git commit the generated file
+  --push                  Git push after commit (requires --commit)
+  --dry-run               Print to stdout, don't save
+  --help
 
-Pipe JSON:
-  echo '{"feature":"...","url":"...","pr_body":"..."}' | node index.js
+Examples:
+  node index.js
+  node index.js --since v1.3.0 --commit
+  node index.js --base main --head feature/kyc-v2 --commit --push
+  node index.js --changelog-dir /path/to/cryptocomply/changelog --commit
 `);
 }
 
+function git(cmd, cwd) {
+  try {
+    return execSync(`git ${cmd}`, {
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      cwd: cwd || process.cwd(),
+    }).trim();
+  } catch {
+    return '';
+  }
+}
+
 function parseArgs(argv) {
-  const opts = {};
+  const opts = { base: 'main', head: 'HEAD' };
   for (let i = 0; i < argv.length; i++) {
     switch (argv[i]) {
-      case '--feature':      opts.feature = argv[++i]; break;
-      case '--url':          opts.url = argv[++i]; break;
-      case '--description':  opts.description = argv[++i]; break;
-      case '--pr-body':      opts.pr_body = argv[++i]; break;
-      case '--no-browser':   opts.no_browser = true; break;
-      case '--help':         opts.help = true; break;
+      case '--base':           opts.base = argv[++i]; break;
+      case '--head':           opts.head = argv[++i]; break;
+      case '--since':          opts.base = argv[++i]; break;
+      case '--context':        opts.context = argv[++i]; break;
+      case '--changelog-dir':  opts.changelogDir = argv[++i]; break;
+      case '--commit':         opts.commit = true; break;
+      case '--push':           opts.push = true; break;
+      case '--dry-run':        opts.dryRun = true; break;
+      case '--help':           opts.help = true; break;
     }
   }
   return opts;
 }
 
-function toSlug(str) {
-  return str.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-}
-
-async function readStdin() {
-  if (process.stdin.isTTY) return {};
-  return new Promise((resolve) => {
-    let data = '';
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', chunk => { data += chunk; });
-    process.stdin.on('end', () => {
-      try { resolve(JSON.parse(data.trim())); }
-      catch { resolve({}); }
-    });
-  });
-}
-
 async function main() {
   if (!process.env.ANTHROPIC_API_KEY) {
-    console.error('Error: ANTHROPIC_API_KEY is not set.');
-    console.error('Export it: export ANTHROPIC_API_KEY=sk-ant-...');
+    console.error('Error: ANTHROPIC_API_KEY is not set.\nExport it: export ANTHROPIC_API_KEY=sk-ant-...');
     process.exit(1);
   }
 
   const args = process.argv.slice(2);
+  if (args.includes('--help')) { printHelp(); process.exit(0); }
 
-  if (args.includes('--help') || args.length === 0) {
-    printHelp();
-    process.exit(0);
-  }
+  const opts = parseArgs(args);
+  const date = new Date().toISOString().split('T')[0];
 
-  // Merge stdin JSON with CLI args (CLI wins)
-  const stdin = await readStdin();
-  const cli = parseArgs(args);
-  const opts = { ...stdin, ...cli };
+  console.log(`\nchangelog-writer`);
+  console.log(`  base : ${opts.base}`);
+  console.log(`  head : ${opts.head}`);
+  console.log(`  date : ${date}`);
+  if (opts.commit) console.log(`  mode : commit${opts.push ? ' + push' : ''}`);
+  console.log('');
 
-  if (!opts.feature) {
-    console.error('Error: --feature is required.');
+  const commits = git(`log ${opts.base}..${opts.head} --oneline`);
+  const diff    = git(`diff ${opts.base}...${opts.head}`);
+
+  if (!commits && !diff) {
+    console.error(`No diff found between ${opts.base} and ${opts.head}.`);
     process.exit(1);
   }
 
-  const date = new Date().toISOString().split('T')[0];
-  const slug = toSlug(opts.feature);
+  const commitCount = commits ? commits.split('\n').filter(Boolean).length : 0;
+  console.log(`  ${commitCount} commit(s) to document`);
 
-  console.log(`\nchangelog-writer`);
-  console.log(`  feature : ${opts.feature}`);
-  if (opts.url) console.log(`  url     : ${opts.url}`);
-  console.log(`  date    : ${date}`);
-  console.log('');
+  console.log('Generating changelog entry...');
+  const markdown = await generate({ commits, diff, date, context: opts.context });
 
-  // 1. Screenshots
-  let screenshots = [];
-  if (!opts.no_browser && opts.url) {
-    console.log('Capturing screenshots...');
-    try {
-      screenshots = await capture(opts.url, slug);
-      console.log(`  ${screenshots.length} screenshot(s) saved`);
-    } catch (err) {
-      console.warn(`  Screenshot failed (continuing without): ${err.message}`);
+  if (opts.dryRun) {
+    console.log('\n--- Output (dry-run) ---\n');
+    console.log(markdown);
+    return;
+  }
+
+  // Determine output directory
+  const outputDir = opts.changelogDir
+    ? resolve(opts.changelogDir)
+    : join(__dirname, 'output');
+  mkdirSync(outputDir, { recursive: true });
+
+  const filename   = `${date}-changelog.md`;
+  const outputPath = join(outputDir, filename);
+  writeFileSync(outputPath, markdown, 'utf8');
+  console.log(`\nSaved: ${outputPath}`);
+
+  // Optionally git commit
+  if (opts.commit) {
+    const repoRoot = opts.changelogDir
+      ? git('rev-parse --show-toplevel', resolve(opts.changelogDir))
+      : git('rev-parse --show-toplevel');
+
+    git(`add "${outputPath}"`, repoRoot || undefined);
+    git(`commit -m "changelog: ${date} entry\n\nGenerated by changelog-writer skill"`, repoRoot || undefined);
+    console.log(`Committed: ${filename}`);
+
+    if (opts.push) {
+      git('push', repoRoot || undefined);
+      console.log('Pushed.');
     }
   }
 
-  // 2. Generate entry
-  console.log('Generating changelog entry...');
-  const entry = await generate({
-    feature: opts.feature,
-    description: opts.description,
-    pr_body: opts.pr_body,
-    url: opts.url,
-    screenshots,
-    date,
-  });
-
-  // 3. Save output
-  const outputDir = join(__dirname, 'output');
-  mkdirSync(outputDir, { recursive: true });
-  const filename = `${date}-${slug}.md`;
-  const outputPath = join(outputDir, filename);
-  writeFileSync(outputPath, entry, 'utf8');
-
-  console.log(`\nSaved: skills/changelog-writer/output/${filename}`);
   console.log('\n--- Preview ---\n');
-  // Show first 600 chars
-  const preview = entry.length > 600 ? entry.slice(0, 600) + '\n...' : entry;
-  console.log(preview);
+  console.log(markdown.slice(0, 600) + (markdown.length > 600 ? '\n...' : ''));
 }
 
 main().catch(err => {

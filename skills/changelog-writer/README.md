@@ -1,149 +1,114 @@
 # changelog-writer
 
-Claude skill que genera entradas de changelog para CryptoComply a partir de notificaciones de deployment.
+Claude skill: reads git commits + diff → generates a Fern-compatible markdown changelog entry.
 
-Captura screenshots con Playwright, genera contenido con voz de marca + SEO optimizado usando la Claude API con prompt caching.
+Solves the real problem: devs write vague commit messages ("fix stuff", "updates").
+The skill reads the actual diff, classifies every change, and writes clear documentation.
 
 ---
 
 ## Requisitos
 
 - Node.js 18+
-- Una `ANTHROPIC_API_KEY` válida
-
----
-
-## Instalación
+- `ANTHROPIC_API_KEY`
 
 ```bash
 cd skills/changelog-writer
 npm install
-npx playwright install chromium
-```
-
----
-
-## Uso
-
-### Con URL (captura screenshot real)
-
-```bash
 export ANTHROPIC_API_KEY=sk-ant-...
-
-node index.js \
-  --feature "Sanctions Screening V2" \
-  --url "https://app.cryptocomply.co/screening" \
-  --description "Real-time screening across 250+ global watchlists"
-```
-
-### Sin browser (solo texto, sin --url)
-
-```bash
-node index.js \
-  --feature "KYC Document Upload" \
-  --no-browser \
-  --description "New document upload flow with liveness check"
-```
-
-### Con contexto del PR (pipe JSON)
-
-```bash
-echo '{
-  "feature": "Travel Rule Compliance",
-  "url": "https://app.cryptocomply.co/travel-rule",
-  "pr_body": "Implements FATF Recommendation 16. Adds originator/beneficiary fields to all transfers above $1000."
-}' | node index.js
-```
-
-### Ver opciones
-
-```bash
-node index.js --help
 ```
 
 ---
 
-## Output
+## Uso básico
 
-Cada ejecución guarda un archivo en `output/`:
+```bash
+# Diff HEAD vs main, guarda en output/
+node index.js
 
+# Desde un tag de release
+node index.js --since v1.3.0
+
+# Con contexto extra (PR body, mensaje de Slack)
+node index.js --context "Adds liveness check to KYC. Affects analyst role."
+
+# Ver output sin guardar
+node index.js --dry-run
 ```
-output/
-  2026-04-22-sanctions-screening-v2.md
-  screenshots/
-    sanctions-screening-v2-viewport.png
-    sanctions-screening-v2-full.png
+
+---
+
+## Commit directo al repo del changelog
+
+```bash
+# Genera y hace commit en el directorio local output/
+node index.js --commit
+
+# Genera, hace commit Y push
+node index.js --commit --push
+
+# Apunta al repo de CryptoComply directamente
+node index.js --changelog-dir /path/to/cryptocomply/changelog --commit --push
 ```
 
-Formato del archivo generado:
+---
+
+## Formato de salida (compatible con Fern)
 
 ```markdown
 ---
-title: Real-Time Sanctions Screening Across 250+ Watchlists
+title: KYC Document Upload with Liveness Check
 date: 2026-04-22
-category: feature
-seo_description: CryptoComply now screens transactions in real time across 250+ global sanctions lists, delivering results in under 200ms.
-tags: sanctions, aml, screening, compliance
 ---
 
-# Real-Time Sanctions Screening Across 250+ Watchlists
+## Liveness Check for KYC Document Upload
 
-Teams can now screen transactions against 250+ global watchlists in real time...
+**Type:** feature
+**Roles:** analyst, compliance_officer
 
-## What's new
+Users must now pass a 3-second liveness check before submitting KYC documents.
 
-- Screen transactions against OFAC, UN, EU, and 247 additional lists simultaneously
-- Results returned in under 200ms
-- ...
+**How it works**
+1. User uploads their ID document as usual.
+2. A camera prompt appears for a short liveness video.
+3. The system verifies the video matches the document photo.
+4. On pass, the upload completes. On fail, the user is prompted to retry.
 
-## Why it matters
+---
 
-FATF Recommendation 16 requires...
+## Upgrade Liveness SDK Dependency
+
+**Type:** internal
+
+Updated vendor SDK from v2.8 to v3.1. No API surface change.
 ```
 
 ---
 
-## Flujo en producción (con Claude Code en Slack)
+## Flujo en producción (Slack → changelog)
 
 ```
 1. Tech team hace deploy y postea en #cryptocomply:
-   "@Claude write changelog for KYC Upload V2 at https://staging.cryptocomply.co/kyc"
+   "@Claude write changelog for this PR: [link]"
 
-2. Claude Code in Slack detecta intento de coding, crea sesión
+2. Claude Code in Slack crea sesión y corre:
+   node skills/changelog-writer/index.js --since v1.3.0 --commit --push \
+     --changelog-dir /path/to/cryptocomply/changelog
 
-3. Corre automáticamente:
-   node skills/changelog-writer/index.js \
-     --feature "KYC Upload V2" \
-     --url "https://staging.cryptocomply.co/kyc"
-
-4. Playwright abre la URL, toma screenshots
-
-5. Claude API genera la entrada con voz de marca de CryptoComply
-
-6. Slack recibe: "Done" + link a la sesión con el .md listo
+3. El archivo YYYY-MM-DD-changelog.md se commitea directo al repo
 ```
 
-Documentación de Claude Code en Slack: https://code.claude.com/docs/en/slack
-
 ---
 
-## Archivos
+## Opciones completas
 
-| Archivo | Qué hace |
-|---|---|
-| `SKILL.md` | Instrucciones que Claude lee para saber cuándo invocar la skill |
-| `index.js` | Punto de entrada CLI — parsea args, orquesta el flujo |
-| `capture.js` | Playwright: navega a la URL y captura 2 screenshots |
-| `generate.js` | Claude API con prompt caching sobre el brand guide |
-| `config/brand.md` | Voz de marca de CryptoComply + formato exacto de salida |
-| `output/` | Archivos `.md` generados + screenshots |
-
----
-
-## Variables de entorno
-
-| Variable | Requerida | Descripción |
+| Flag | Default | Descripción |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Sí | API key de Anthropic |
-
-En Claude Code on the web la key ya está disponible automáticamente.
+| `--base <ref>` | `main` | Base para el diff |
+| `--head <ref>` | `HEAD` | Head para el diff |
+| `--since <tag>` | — | Usa un tag como base |
+| `--context <text>` | — | Contexto extra para Claude |
+| `--changelog-dir <path>` | `./output` | Dónde guardar el archivo |
+| `--commit` | false | Hace `git add` + `git commit` |
+| `--push` | false | Hace `git push` después del commit |
+| `--dry-run` | false | Imprime sin guardar |
